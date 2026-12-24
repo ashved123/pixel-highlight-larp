@@ -1,0 +1,4 @@
+plugins {
+    // If Android Studio offers to upgrade this, accept.
+    id 'com.android.application' version '9.5.3' apply false
+}
