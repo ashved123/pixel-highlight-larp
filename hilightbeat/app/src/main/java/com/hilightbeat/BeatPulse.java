@@ -15,7 +15,7 @@ final class BeatPulse {
             low += a * (((b & 0xff) - 128) / 128f - low);
             sum += low * low;
         }
-        // gain restores true loudness; the capture alone is normalized, which flattens beats
+       
         float energy = (float) Math.sqrt(sum / wave.length) * gain;
 
         level *= 0.7f; // short, sharp decay

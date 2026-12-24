@@ -1,10 +1,13 @@
 package com.hilightbeat;
 
+import android.Manifest;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -61,9 +64,14 @@ public class BeatService extends Service implements SensorEventListener {
         Look.load(this);
         NotificationChannel channel = new NotificationChannel("run", "Running", NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        // the microphone type is refused without the permission, and tap controls work without it
+        int kinds = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            kinds |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+        }
         startForeground(1, new Notification.Builder(this, "run")
                 .setSmallIcon(android.R.drawable.ic_media_play)
-                .setContentTitle("HiLight Beat is running").build());
+                .setContentTitle("HiLight Beat is running").build(), kinds);
 
         audio = getSystemService(AudioManager.class);
         wakeLock = getSystemService(PowerManager.class)
@@ -85,6 +93,13 @@ public class BeatService extends Service implements SensorEventListener {
             sm.registerListener(this, sm.getDefaultSensor(type), SensorManager.SENSOR_DELAY_FASTEST, sensors);
         }
 
+        startLights();
+    }
+
+    /** Needs the microphone permission; without it only the tap controls run. */
+    private void startLights() {
+        if (visualizer != null || checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) return;
         try {
             visualizer = new Visualizer(0); // 0 = the whole output mix
             visualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
@@ -99,6 +114,7 @@ public class BeatService extends Service implements SensorEventListener {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         String label = intent == null ? null : intent.getStringExtra(EXTRA_RECORD);
+        startLights(); // the permission may have arrived since the service started
         sensors.post(() -> record(label));
         return START_NOT_STICKY;
     }
@@ -154,7 +170,7 @@ public class BeatService extends Service implements SensorEventListener {
             TapModel model = TapModel.load(this);
             taps = model == null ? null : new TapDetector(model, this::onTap);
         }
-        if (taps == null) return;
+        if (taps == null || !Look.tapsOn) return;
         if (isAccel) taps.accel(e.timestamp, x, y, z);
         else taps.gyro(e.timestamp, x, y, z);
     }
@@ -172,7 +188,7 @@ public class BeatService extends Service implements SensorEventListener {
                 : tapCount == 3 ? KeyEvent.KEYCODE_MEDIA_NEXT
                 : tapCount == 4 ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : 0;
         Log.i(TAG, "taps: " + heard + (tapCount < heard ? " (filtered as noise)" : key == 0 ? " (ignored)" : " -> " + KeyEvent.keyCodeToString(key)));
-        if (key == 0 || recording != null) return;
+        if (key == 0 || recording != null || !Look.tapsOn) return;
         audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
         audio.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
     };
@@ -191,7 +207,7 @@ public class BeatService extends Service implements SensorEventListener {
         int mode = Look.whenSetDown;
         boolean resting = !testing && rest.setDown && (mode == Look.ALWAYS_OFF
                 || mode == Look.ON_FACE_DOWN && !rest.faceDown);
-        if (audio.isMusicActive() && !resting) {
+        if ((Look.lightsOn || testing) && audio.isMusicActive() && !resting) {
             byte[] wave = new byte[visualizer.getCaptureSize()];
             if (visualizer.getWaveForm(wave) == Visualizer.SUCCESS) {
                 int[] colors = testing ? flash(wave) : lightColors(wave);

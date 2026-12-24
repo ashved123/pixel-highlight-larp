@@ -17,6 +17,7 @@ import android.widget.RadioGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.util.function.IntConsumer;
@@ -44,6 +45,26 @@ public class MainActivity extends Activity {
         status = label(root, TapModel.load(this) == null
                 ? "No tap model yet: record data, train, rebuild."
                 : "Tap model loaded. 2 taps play/pause, 3 next, 4 previous.");
+        Switch lightsSwitch = new Switch(this);
+        lightsSwitch.setText("Music lights");
+        lightsSwitch.setChecked(Look.lightsOn);
+        lightsSwitch.setOnCheckedChangeListener((s, on) -> {
+            Look.lightsOn = on;
+            Look.save(this);
+            if (on) LedHelper.ensure(this, status::setText);
+        });
+        root.addView(lightsSwitch);
+
+        Switch tapsSwitch = new Switch(this);
+        tapsSwitch.setText("Tap controls");
+        tapsSwitch.setChecked(Look.tapsOn);
+        tapsSwitch.setOnCheckedChangeListener((s, on) -> {
+            Look.tapsOn = on;
+            Look.save(this);
+            if (on) BeatService.newModel = true; // fresh detector, no half-heard taps
+        });
+        root.addView(tapsSwitch);
+
         button(root, "Start", () -> run(null, "Running"));
         button(root, "Stop", () -> {
             stopService(new Intent(this, BeatService.class));
@@ -212,7 +233,8 @@ public class MainActivity extends Activity {
     }
 
     private void testLatency() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (Look.lightsOn
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             status.setText("Allow the microphone permission first (needed to read the music).");
             return;
         }
@@ -443,13 +465,14 @@ public class MainActivity extends Activity {
     }
 
     private void run(String record, String message) {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        if (Look.lightsOn
+                && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             status.setText("Allow the microphone permission first (needed to read the music).");
             return;
         }
         startForegroundService(new Intent(this, BeatService.class)
                 .putExtra(BeatService.EXTRA_RECORD, record));
         status.setText(message);
-        LedHelper.ensure(this, status::setText);
+        if (Look.lightsOn) LedHelper.ensure(this, status::setText);
     }
 }

@@ -18,6 +18,9 @@ final class Look {
     /** How strongly each band's brightness swings: 0 steady, 1 normal, 2 exaggerated. */
     static final float[] pop = {1, 1, 1, 1, 1, 1, 1, 1};
     static volatile float brightness = 1f;
+    // the two halves of the app; either works without the other
+    static volatile boolean lightsOn = true;
+    static volatile boolean tapsOn = true;
     static volatile boolean useCover = false; // take the colors from the song's cover
     static volatile int[] cover; // one color per LED while a cover is in use, else null
     static volatile boolean tempoSpin = true; // rotation speed follows the song's tempo
@@ -72,6 +75,8 @@ final class Look {
         colors = next;
         brightness = p.getFloat("brightness", brightness);
         spin = p.getFloat("spin", spin);
+        lightsOn = p.getBoolean("lightsOn", lightsOn);
+        tapsOn = p.getBoolean("tapsOn", tapsOn);
         useCover = p.getBoolean("useCover", useCover);
         tempoSpin = p.getBoolean("tempoSpin", tempoSpin);
         delayMs = p.getInt("delayMs", delayMs);
@@ -98,6 +103,7 @@ final class Look {
         e.putInt("delayMs", delayMs);
         e.putBoolean("tempoSpin", tempoSpin);
         e.putBoolean("useCover", useCover);
+        e.putBoolean("lightsOn", lightsOn).putBoolean("tapsOn", tapsOn);
         e.putFloat("brightness", brightness).putFloat("spin", spin).apply();
     }
 }
